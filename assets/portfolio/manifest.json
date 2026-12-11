@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "repo": "LaneMappingTool",
+  "updatedAt": "2026-12-11T18:18:28Z",
+  "items": [
+    {
+      "type": "video",
+      "src": "lane_mapping_tool_v3.mp4",
+      "poster": "lane_mapping_tool_v3.poster.webp",
+      "title": "Lane Graph v3: Spline Smoothing & Junction Logic",
+      "width": 1600,
+      "height": 900,
+      "duration": 29.42,
+      "hasAudio": true
+    },
+    {
+      "type": "video",
+      "src": "lane_visualization_editor.mp4",
+      "poster": "lane_visualization_editor.poster.webp",
+      "title": "Interactive Lane Visualization & Editing Studio",
+      "width": 1440,
+      "height": 810,
+      "duration": 101.03,
+      "hasAudio": true
+    },
+    {
+      "type": "image",
+      "src": "reference_ui.webp",
+      "title": "Web Frontend Editing & Graph Inspection UI",
+      "width": 1024,
+      "height": 546,
+      "fit": "contain"
+    },
+    {
+      "type": "image",
+      "src": "hotspot_analysis.webp",
+      "title": "Curvature & Path Hotspot Analysis",
+      "width": 1400,
+      "height": 933,
+      "fit": "contain"
+    },
+    {
+      "type": "image",
+      "src": "run_comparison.webp",
+      "title": "Multi-Run Trajectory Smoothing Comparison",
+      "width": 1400,
+      "height": 933,
+      "fit": "contain"
+    }
+  ]
+}
