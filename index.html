@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lane Mapping &amp; Visualization Tool | Thippeswamy K S</title>
+  <meta name="description" content="A React and Flask editor that turns recorded vehicle paths into a smoothed, yaw-consistent lane graph for an autonomous vehicle, with B-spline smoothing, undo/redo, yaw checks, NetworkX export and ROS run analysis.">
+  <meta name="theme-color" content="#06060f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lane Mapping &amp; Visualization Tool | Thippeswamy K S">
+  <meta property="og:description" content="A React and Flask editor that turns recorded vehicle paths into a smoothed, yaw-consistent lane graph for an autonomous vehicle, with B-spline smoothing, undo/redo, yaw checks, NetworkX export and ROS run analysis.">
+  <meta property="og:url" content="https://thippeswammy.github.io/LaneMappingTool/">
+  <meta property="og:image" content="https://thippeswammy.github.io/LaneMappingTool/assets/lane_mapping_tool_web_poster.webp">
+  <link rel="canonical" href="https://thippeswammy.github.io/LaneMappingTool/">
+  <link rel="icon" href="https://avatars.githubusercontent.com/u/73697198?v=4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    :root { --a: #3b82f6; --b: #fb923c; --c: #22d3ee; --h1: #bfdbfe; --accent-rgb: 59,130,246; --b-rgb: 251,146,60; --c-rgb: 34,211,238; }
+    :root {
+      --bg: #06060f;
+      --bg-card: rgba(11, 14, 30, 0.86);
+      --glass-strong: rgba(10, 12, 26, 0.92);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-hi: rgba(255, 255, 255, 0.17);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --grad: linear-gradient(90deg, var(--a), var(--b));
+      --font-h: 'Outfit', system-ui, sans-serif;
+      --font-b: 'Inter', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --r: 22px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+    body { font-family: var(--font-b); background: var(--bg); color: var(--text); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    a { color: var(--h1); text-decoration: none; transition: color .2s; }
+    a:hover { color: #fff; }
+    b, strong { color: #fff; font-weight: 600; }
+    img { max-width: 100%; display: block; }
+    ::selection { background: rgba(var(--accent-rgb), .45); }
+    .wrap { max-width: min(1240px, 94vw); margin: 0 auto; padding: 0 clamp(16px, 2.4vw, 36px); }
+
+    /* background: point cloud + glow */
+    #cloud { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+    .vignette { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background: radial-gradient(60vw 50vh at 12% 8%, rgba(var(--accent-rgb), .14), transparent 70%),
+                  radial-gradient(55vw 55vh at 92% 100%, rgba(var(--c-rgb), .10), transparent 70%),
+                  radial-gradient(120vw 100vh at 50% 50%, transparent 55%, rgba(6, 6, 15, .78)); }
+    .progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 3000; pointer-events: none; }
+    .progress span { display: block; height: 100%; width: 0; background: var(--grad); box-shadow: 0 0 12px rgba(var(--accent-rgb), .7); }
+
+    /* floating glass header */
+    header.top { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: min(1280px, 95vw); z-index: 2000;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px 10px 16px;
+      background: rgba(10, 15, 30, .65); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+      border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+      transition: transform .55s var(--ease), background .4s; }
+    header.top.hidden { transform: translate(-50%, -160%); }
+    header.top.scrolled { background: var(--glass-strong); }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-h); font-weight: 700; color: var(--text); white-space: nowrap; font-size: 16px; }
+    .brand img { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-hi); object-fit: cover; }
+    .brand .sep { color: var(--dim); font-weight: 500; }
+    .brand .repo { color: var(--h1); font-weight: 600; }
+    nav.links { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    nav.links::-webkit-scrollbar { display: none; }
+    nav.links a { color: var(--muted); font-size: 13.5px; font-weight: 500; padding: 7px 12px; border-radius: 12px; white-space: nowrap; transition: color .25s, background .25s; }
+    nav.links a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+    nav.links a.active { color: #fff; background: rgba(var(--accent-rgb), .22); }
+    nav.links a.cta-nav { background: var(--grad); color: #0b0b14; font-weight: 600; margin-left: 6px; }
+
+    /* hero */
+    .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: clamp(28px, 4vw, 60px); padding: 128px 0 40px; min-height: min(86vh, 780px); }
+    .hero.solo { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; color: var(--b); margin-bottom: 18px; display: inline-flex; align-items: center; gap: 10px; }
+    .eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--b); }
+    .hero h1 { font-family: var(--font-h); font-size: clamp(32px, 4.2vw, 56px); line-height: 1.07; letter-spacing: -.025em; font-weight: 800; margin-bottom: 22px;
+      background: linear-gradient(180deg, #fff 30%, var(--h1)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero h1 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero .lead { font-size: 17px; color: var(--muted); max-width: 62ch; margin-bottom: 28px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 11px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 19px; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--text);
+      background: rgba(255, 255, 255, .045); border: 1px solid var(--border); cursor: pointer; font-family: inherit;
+      transition: transform .35s var(--ease), border-color .3s, background .3s, box-shadow .3s; }
+    .btn:hover { transform: translateY(-2px); border-color: var(--border-hi); background: rgba(255, 255, 255, .09); color: #fff; }
+    .btn.primary { background: var(--grad); color: #0b0b14; border-color: transparent; box-shadow: 0 10px 30px rgba(var(--accent-rgb), .3); }
+    .btn.primary:hover { color: #0b0b14; box-shadow: 0 14px 40px rgba(var(--accent-rgb), .45); }
+    .btn svg { width: 16px; height: 16px; fill: currentColor; }
+    .hero-art { position: relative; padding: 10px; border-radius: var(--r); background: var(--bg-card); border: 1px solid var(--border-hi); box-shadow: 0 30px 70px rgba(0, 0, 0, .5), 0 0 0 1px rgba(var(--accent-rgb), .08); }
+    .hero-art::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 2px; background: var(--grad); border-radius: 2px; }
+    .hero-art img { width: 100%; height: auto; border-radius: 14px; cursor: zoom-in; }
+    .hero-art .cap { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); padding: 10px 6px 2px; }
+    .hero-art .cap::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); box-shadow: 0 0 10px var(--b); }
+
+    /* metric tiles + tags */
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 8px; }
+    .hero-right .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .metric { padding: 16px 16px 14px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color .3s, transform .35s var(--ease); }
+    .metric:hover { border-color: rgba(var(--accent-rgb), .45); transform: translateY(-2px); }
+    .metric b { font-family: var(--font-h); font-size: 24px; line-height: 1.15; letter-spacing: -.01em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; overflow-wrap: anywhere; }
+    .metric span { font-size: 12.8px; color: var(--muted); line-height: 1.4; }
+    .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+    .tag { font-family: var(--mono); font-size: 11.8px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .04); border: 1px solid var(--border); color: var(--h1); }
+    .hero-meta { padding: 0 0 20px; }
+
+    /* sections */
+    section.part { padding: 64px 0 40px; }
+    .part-head { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: end; margin-bottom: 28px; }
+    .part-num { font-family: var(--font-h); font-weight: 800; font-size: clamp(52px, 6.5vw, 88px); line-height: .85; -webkit-text-stroke: 1.5px rgba(148, 163, 184, .35);
+      background: var(--grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; opacity: .9; }
+    .kicker { font-family: var(--mono); font-size: 12px; color: var(--b); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+    h2 { font-family: var(--font-h); font-size: clamp(24px, 3vw, 36px); letter-spacing: -.02em; line-height: 1.12; }
+    h3 { font-family: var(--font-h); font-size: 19px; letter-spacing: -.01em; margin-bottom: 8px; line-height: 1.25; }
+    p.lead { color: var(--muted); font-size: 16px; max-width: 78ch; margin-bottom: 22px; }
+    .part-head + p.lead { margin-top: -8px; }
+    p { margin-bottom: 12px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; color: var(--dim); }
+
+    /* glass card: gradient top bar + mouse glow, as on the portfolio */
+    .card { position: relative; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r); padding: 24px; overflow: hidden;
+      transition: transform .45s var(--ease), border-color .35s, box-shadow .4s; }
+    .card::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: var(--grad); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); z-index: 3; }
+    .card::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; z-index: 0;
+      background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .055), transparent 40%); }
+    .card:hover { border-color: var(--border-hi); box-shadow: 0 28px 60px rgba(0, 0, 0, .38); }
+    .card:hover::before { transform: scaleX(1); }
+    .card:hover::after { opacity: 1; }
+    .card > * { position: relative; z-index: 1; }
+    .card p { color: var(--muted); font-size: 14.5px; }
+    .card h3 + p, .card h3 + ul { margin-top: 6px; }
+    .card .small { margin-top: 10px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
+    .takeaway { border-left: 3px solid var(--b); background: linear-gradient(90deg, rgba(var(--b-rgb), .09), transparent); padding: 18px 22px; border-radius: 0 16px 16px 0; font-size: 16px; color: #cbd5e1; }
+
+    /* pipeline steps */
+    .steps { counter-reset: s; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .step { position: relative; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 16px 14px; transition: border-color .3s, box-shadow .3s; }
+    .step:hover { border-color: rgba(var(--accent-rgb), .6); box-shadow: 0 0 24px rgba(var(--accent-rgb), .18); }
+    .step::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 500 11px var(--mono); background: rgba(var(--accent-rgb), .28); color: #fff; margin-bottom: 8px; }
+    .step b { display: block; font-family: var(--font-h); font-size: 16px; margin-bottom: 4px; }
+    .step span { font-size: 13.5px; color: var(--muted); }
+
+    .methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .method { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .method .num { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+    .method h3 { font-size: 17px; margin: 0; }
+    .method p { font-size: 13.5px; color: var(--muted); margin: 0; }
+    .pill { align-self: flex-start; display: inline-block; font-family: var(--mono); font-size: 10.8px; padding: 3px 8px; border-radius: 99px; background: rgba(var(--accent-rgb), .14); border: 1px solid rgba(var(--accent-rgb), .38); color: var(--h1); margin-bottom: 8px; }
+    .pill.c { background: rgba(var(--b-rgb), .12); border-color: rgba(var(--b-rgb), .4); }
+    .pill.g { background: rgba(var(--c-rgb), .12); border-color: rgba(var(--c-rgb), .4); }
+
+    /* figures */
+    figure.plot, figure.shot { position: relative; background: var(--bg-card); border-radius: 18px; padding: 8px; overflow: hidden; border: 1px solid var(--border); }
+    figure.plot img { width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; background: #fff; }
+    figure.shot img, figure.shot video { width: 100%; height: auto; border-radius: 12px; display: block; }
+    figure.shot img { cursor: zoom-in; }
+    video { max-width: 100%; display: block; }
+    figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+    .fig-wrap { display: flex; flex-direction: column; }
+    .photo { border-radius: var(--r); overflow: hidden; border: 1px solid var(--border); }
+    .photo img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+
+    /* tables */
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-card); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 11px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--muted); background: rgba(var(--accent-rgb), .06); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, .025); }
+    td.best { color: var(--b); font-weight: 600; }
+    td.fail { color: var(--dim); font-style: italic; }
+    table.simple td, table.simple th { text-align: left; white-space: normal; }
+
+    /* tabs */
+    .tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: rgba(255, 255, 255, .03); margin-bottom: 16px; flex-wrap: wrap; }
+    .tab { font-family: var(--mono); font-size: 12.5px; padding: 7px 13px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+    .tab:hover { color: var(--text); }
+    .tab.on { color: #fff; background: rgba(var(--accent-rgb), .2); border-color: rgba(var(--accent-rgb), .5); }
+    .pane { display: none; }
+    .pane.on { display: block; }
+
+    /* bars */
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .bar-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 92px; align-items: center; gap: 12px; font-size: 13.5px; }
+    .bar-track { height: 12px; border-radius: 99px; background: rgba(255, 255, 255, .055); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--grad); }
+    .bar-row .val { font-family: var(--mono); font-size: 12.5px; color: var(--muted); text-align: right; }
+
+    /* code */
+    pre { position: relative; background: rgba(4, 6, 16, .88); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: #e2e8f0; }
+    pre .c { color: var(--dim); }
+    .copy { position: absolute; top: 10px; right: 10px; font-family: var(--mono); font-size: 11px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border-hi); background: rgba(255, 255, 255, .06); color: var(--muted); cursor: pointer; }
+    .copy:hover { color: #fff; border-color: rgba(var(--accent-rgb), .7); }
+    code { font-family: var(--mono); font-size: .9em; background: rgba(255, 255, 255, .06); padding: 1px 6px; border-radius: 6px; color: #e2e8f0; }
+    pre code { background: none; padding: 0; }
+
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    ul.clean li { padding-left: 18px; position: relative; color: #cbd5e1; font-size: 14.5px; }
+    ul.clean li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 1.5px; background: var(--grad); transform: rotate(45deg); }
+
+    .links-list a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); color: var(--text); }
+    .links-list a:last-child { border-bottom: none; }
+    .links-list a span { color: var(--dim); font-family: var(--mono); font-size: 12px; text-align: right; }
+    .links-list a:hover span { color: var(--b); }
+
+    footer { padding: 48px 0 60px; text-align: center; font-size: 13px; color: var(--dim); }
+    footer a { color: var(--muted); }
+    footer .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; }
+
+    /* reveal on scroll (only when JS runs) */
+    .rv .reveal { opacity: 0; transform: translateY(22px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+    .rv .reveal.in { opacity: 1; transform: none; }
+
+    /* lightbox */
+    #lb { position: fixed; inset: 0; background: rgba(2, 3, 8, .92); display: none; align-items: center; justify-content: center; z-index: 4000; padding: 4vw; cursor: zoom-out; backdrop-filter: blur(6px); }
+    #lb.on { display: flex; }
+    #lb img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+    .to-top { position: fixed; right: 18px; bottom: 18px; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; z-index: 1500;
+      background: var(--glass-strong); border: 1px solid var(--border); color: var(--text); font-size: 18px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+    .to-top.on { opacity: 1; pointer-events: auto; }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 112px; }
+      .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      nav.links a:not(.cta-nav) { display: none; }
+    }
+    @media (max-width: 680px) {
+      .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+      .part-head { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .part-num { font-size: 46px; }
+      .bar-row { grid-template-columns: 110px minmax(0, 1fr) 80px; font-size: 12.5px; }
+      .brand .t, .brand .sep { display: none; }
+      .hero-right .metrics { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rv .reveal { opacity: 1; transform: none; transition: none; }
+      .card, .btn, .metric { transition: none; }
+    }
+  </style>
+</head>
+<body data-scene="lanes">
+<canvas id="cloud" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><span></span></div>
+
+<header class="top">
+  <a class="brand" href="https://thippeswammy.github.io/"><img src="https://avatars.githubusercontent.com/u/73697198?v=4" alt=""><span class="t">Thippeswamy K S</span><span class="sep">/</span><span class="repo">LaneMappingTool</span></a>
+  <nav class="links" aria-label="Sections"><a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#demo">Demo</a><a href="#results">Results</a><a href="#controls">Controls</a><a href="#quickstart">Quick Start</a><a href="#related">Related</a><a class="cta-nav" href="https://thippeswammy.github.io/">Portfolio</a></nav>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="hero">
+    <div class="hero-left reveal">
+      <div class="eyebrow">React · Flask · Lane graphs for autonomous driving</div>
+      <h1>Lane Mapping &amp; <span class="g">Visualization Tool</span></h1>
+      <p class="lead">A web editor for building the lane network an autonomous vehicle drives on. Load recorded lane paths, join and trim them into a graph, smooth them with B-splines, check that every node's heading matches its direction, and export the graph to the vehicle. An analysis module records real drives and compares how the vehicle steers on the old and new maps.</p>
+      <div class="btns"><a class="btn primary" href="https://github.com/thippeswammy/LaneMappingTool"><svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Code on GitHub</a><a class="btn" href="https://github.com/thippeswammy/LaneMappingTool/blob/master/RELEASE_NOTES_v2.0.0.md">Release notes v2.0.0</a><a class="btn" href="https://github.com/thippeswammy/LaneMappingTool/blob/master/analysis/README.md">Analysis module</a></div>
+      <div class="tags"><span class="tag">Python</span><span class="tag">Flask</span><span class="tag">React</span><span class="tag">Vite</span><span class="tag">Chart.js</span><span class="tag">Zustand</span><span class="tag">SciPy B-splines</span><span class="tag">NetworkX</span><span class="tag">ROS</span></div>
+    </div>
+    <div class="hero-right reveal"><figure class="hero-art"><img src="assets/lane_mapping_tool_web_poster.webp" alt="LaneMappingTool preview" loading="eager"><div class="cap">LaneMappingTool</div></figure></div>
+  </div>
+  <div class="hero-meta reveal"><div class="metrics"><div class="metric"><b>0.5 m</b><span>point spacing after the context-aware smoothing in curve_manager.py</span></div><div class="metric"><b>0.2270</b><span>max lane curvature after that smoothing, down from 0.4079</span></div><div class="metric"><b>-75.4 %</b><span>max steering rate on the vehicle, original vs smoothed drive</span></div><div class="metric"><b>21</b><span>REST routes in the Flask backend</span></div></div></div>
+</div>
+
+<section class="part" id="overview">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">01</div><div><div class="kicker">Overview</div><h2>From recorded paths to a drivable lane graph</h2></div></div>
+    <div class="reveal"><p class="lead">The project started as a Matplotlib desktop editor and grew into a web application with a React frontend and a Flask backend. Both work on the same graph model: every recorded point is a node with position, heading and lane (zone) ID, and edges say which node follows which.</p>
+    <div class="takeaway"><b>The problem it solves.</b> A lane map recorded by driving a vehicle is a noisy line of points per lane. Before a planner can use it, the lanes have to be joined at junctions, cut where they overlap, given a consistent direction and a heading (yaw) at every node, and smoothed so the steering controller does not chase small kinks. This tool does that interactively and exports the result in the format the vehicle's stack loads.</div>
+    <div class="grid3" style="margin-top:22px">
+      <div class="card"><h3>Graph editing</h3><p>Lanes are nodes and edges. Add, delete, connect and break links, remove the points between two nodes, reverse a path, draw new points and edit zone IDs and indicators in bulk.</p></div>
+      <div class="card"><h3>Smoothing and yaw</h3><p>Weighted cubic B-spline smoothing of a selected path, anchored to the node just outside each end, with yaw recomputed from the new geometry. Yaw analysis flags and fixes headings that disagree with the path.</p></div>
+      <div class="card"><h3>Sessions and history</h3><p>Load and merge several raw <code>.npy</code> files into one workspace, keep working copies in a session folder, undo and redo every operation, and overlay the last saved graph to compare.</p></div>
+    </div>
+    </div>
+  </div>
+</section>
+<section class="part" id="architecture">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">02</div><div><div class="kicker">How it works</div><h2>Architecture and deployment flow</h2></div></div>
+    <div class="reveal"><p class="lead">The browser never touches the files directly. Every edit is an HTTP request to the backend, which applies it to the graph, records it for undo, and returns the new state.</p>
+    <div class="steps">
+      <div class="step"><b>Raw lanes</b><span>Recorded vehicle paths as <code>.npy</code> files under <code>lanes/</code>, one file per lane.</span></div>
+      <div class="step"><b>Flask backend</b><span><code>web/backend/app.py</code> exposes a REST API for loading, operations, smoothing, yaw checks and saving. Graph logic and undo/redo live in <code>DataManager</code>.</span></div>
+      <div class="step"><b>React frontend</b><span>Vite + React with a Chart.js canvas for zoom, pan and selection, Zustand for state, and panels for files, tools and yaw analysis.</span></div>
+      <div class="step"><b>Save</b><span>"Save Data" writes the graph to <code>web/backend/workspace/output.json</code> in NetworkX node-link form.</span></div>
+      <div class="step"><b>Deploy</b><span>On the vehicle, <code>json_to_pickle.py</code> (Python 2.7, NetworkX) converts <code>output.json</code> into the <code>output.pickle</code> the autonomous stack loads.</span></div>
+    </div>
+    <h3 style="margin-top:34px">Main API routes</h3>
+    <div class="tbl-wrap" style="margin-top:10px">
+      <table class="simple">
+        <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/data</code>, <code>GET /api/files</code></td><td>Current graph state; available raw and saved files</td></tr>
+          <tr><td><code>POST /api/load</code>, <code>POST /api/unload</code></td><td>Load raw lanes or a saved session; remove a loaded file</td></tr>
+          <tr><td><code>POST /api/operation</code></td><td>add_node, add_edge, delete_points, break_links, reverse_path, remove_between, copy_points, two_way_road, undo, redo, update_node_properties and others</td></tr>
+          <tr><td><code>POST /api/smooth</code></td><td>B-spline smoothing of the path between two nodes, with yaw update</td></tr>
+          <tr><td><code>POST /api/analyze_yaw</code>, <code>/api/fix_yaw</code>, <code>/api/verify_yaw</code>, <code>/api/check_path_direction</code></td><td>Find and fix headings that do not match the path direction</td></tr>
+          <tr><td><code>POST /api/save</code>, <code>GET /api/get_saved_graph</code></td><td>Save the graph to the workspace; fetch it for the overlay</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:10px">The backend defines 21 routes in total, including directory browsing, map loading and a simulation path check.</p>
+    </div>
+  </div>
+</section>
+<section class="part" id="demo">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">03</div><div><div class="kicker">Demo</div><h2>The editor in use</h2></div></div>
+    <div class="reveal"><p class="lead">Screen recordings of the web editor and of an earlier version of the desktop editor. Click the image to enlarge it.</p>
+    <div class="fig-wrap"><figure class="shot"><video src="assets/lane_mapping_tool_web.mp4" poster="assets/lane_mapping_tool_web_poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>Web version: selecting a path, smoothing it, connecting nodes, and the full lane map shown over a map image rendered from a <code>.pcd</code> point cloud.</figcaption></div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="fig-wrap"><figure class="shot"><video src="assets/lane_editor_desktop.mp4" poster="assets/lane_editor_desktop_poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>An earlier version of the Matplotlib desktop editor (<code>main.py</code>): merging lanes and removing points above or below a selected index. In the current code these buttons are replaced by Connect Nodes and Remove Between.</figcaption></div>
+      <div class="fig-wrap"><figure class="shot"><img src="assets/desktop_editor.webp" alt="Matplotlib lane editor with one recorded lane" loading="lazy"></figure><figcaption>The desktop editor with one recorded lane, its tool buttons and smoothing sliders.</figcaption></div>
+    </div>
+    </div>
+  </div>
+</section>
+<section class="part" id="results">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">04</div><div><div class="kicker">Analysis</div><h2>Did smoothing help the vehicle?</h2></div></div>
+    <div class="reveal"><p class="lead">Figures from the two reports in <code>analysis/recorded_data/</code>. The first compares two real drives; the second checks the smoothing that was written after them, on the map geometry only.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>On the vehicle <span class="small">smoothed_run/analysis_report.md</span></h3>
+        <p>Two recorded drives, one on the original map and one on a smoothed map, compared with <code>compare_runs.py</code> on the CSV logs in <code>original_run/</code> and <code>smoothed_run/</code>.</p>
+        <div class="tbl-wrap" style="margin: 12px 0 0; background: none;">
+          <table>
+            <thead><tr><th>Metric</th><th>Original</th><th>Smoothed</th><th>Change</th></tr></thead>
+            <tbody>
+              <tr><td><b>Max steering angle</b></td><td>32.01</td><td>26.00</td><td class="best">-18.8 %</td></tr>
+              <tr><td><b>Max steering rate</b></td><td>485.06</td><td>119.54</td><td class="best">-75.4 %</td></tr>
+              <tr><td><b>Mean abs steering rate</b></td><td>3.93</td><td>2.77</td><td class="best">-29.5 %</td></tr>
+              <tr><td><b>Steering reversals</b></td><td>189 / 100 m</td><td>212 / 100 m</td><td class="fail">+12.2 %</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small" style="margin-top:10px">Peaks dropped, but reversals rose, with the worst oscillation in the first 6.4 m of the run. The report points to controller tuning and start-up behaviour as the next things to fix.</p>
+      </div>
+      <div class="card">
+        <h3>Lane geometry <span class="small">new_smooth_analysis/Analysis_Report.md</span></h3>
+        <p>The follow-up context-aware smoothing in <code>utils/curve_manager.py</code> (three neighbour points as anchors, uniform 0.5 m resampling, moving-average filter), applied to the original map with <code>analysis/apply_new_smoothing.py</code>.</p>
+        <div class="tbl-wrap" style="margin: 12px 0 0; background: none;">
+          <table>
+            <thead><tr><th>Metric</th><th>Original</th><th>Smoothed</th></tr></thead>
+            <tbody>
+              <tr><td><b>Point spacing</b></td><td>~0.38 m (std 0.06 m)</td><td class="best">~0.50 m (std 0.03 m)</td></tr>
+              <tr><td><b>Max curvature</b></td><td>0.4079</td><td class="best">0.2270</td></tr>
+              <tr><td><b>Total curvature change</b></td><td>50.39</td><td class="best">1.56</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small" style="margin-top:10px">Total curvature change is the sum of absolute changes in curvature along the path ("wiggle" in the report). This report measures the map only; the repo has no drive comparison on the vehicle for this smoothing.</p>
+      </div>
+    </div>
+
+    <div class="tabs" data-group="plots" style="margin-top:30px">
+      <button class="tab on" data-pane="p-runs">Run comparison</button>
+      <button class="tab" data-pane="p-hot">Oscillation hotspot</button>
+      <button class="tab" data-pane="p-geom">Lane geometry</button>
+    </div>
+    <div class="pane on" id="p-runs">
+      <div class="fig-wrap"><figure class="plot"><img src="assets/run_comparison.png" alt="Original and smoothed run comparison" loading="lazy"></figure><figcaption>Path, steering angle, steering rate and speed against distance for the original and smoothed drives.</figcaption></div>
+    </div>
+    <div class="pane" id="p-hot">
+      <div class="fig-wrap"><figure class="plot"><img src="assets/hotspot_analysis.png" alt="Steering oscillation hotspot analysis" loading="lazy"></figure><figcaption>Where the steering oscillates most (red segment at the start of the run), a zoom on the first metres, and the density of steering reversals along the smoothed drive.</figcaption></div>
+    </div>
+    <div class="pane" id="p-geom">
+      <div class="grid3">
+        <div class="fig-wrap"><figure class="plot"><img src="assets/geometry_comparison.png" alt="Original and smoothed lane geometry" loading="lazy"></figure><figcaption>Smoothed path (red) over the original points.</figcaption></div>
+        <div class="fig-wrap"><figure class="plot"><img src="assets/curvature_profile.png" alt="Curvature profile, original and smoothed" loading="lazy"></figure><figcaption>Curvature along the path.</figcaption></div>
+        <div class="fig-wrap"><figure class="plot"><img src="assets/spacing_histogram.png" alt="Point spacing histogram" loading="lazy"></figure><figcaption>Point spacing against the 0.5 m target.</figcaption></div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+<section class="part" id="controls">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">05</div><div><div class="kicker">Controls</div><h2>Mouse and keyboard</h2></div></div>
+    <div class="reveal">
+    <div class="grid2">
+      <div class="card">
+        <h3>Mouse</h3>
+        <ul class="clean" style="margin-top:10px; font-size:14.5px">
+          <li><b>Click:</b> select a node. <b>Shift + click:</b> add to the selection.</li>
+          <li><b>Ctrl + click:</b> add a node, linked to a nearby node if there is one.</li>
+          <li><b>Right click:</b> delete a node or break links.</li>
+          <li><b>Drag:</b> pan. <b>Scroll:</b> zoom.</li>
+          <li><b>Box select</b> and <b>path select</b> (shortest path between two clicked nodes) from the sidebar.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Keyboard</h3>
+        <ul class="clean" style="margin-top:10px; font-size:14.5px">
+          <li><code>d</code> draw mode, <code>Enter</code> to finish.</li>
+          <li><code>Delete</code> / <code>Backspace</code> delete selected nodes.</li>
+          <li><code>Ctrl + Z</code> undo, <code>Ctrl + Y</code> redo.</li>
+          <li><code>Esc</code> cancel the current operation or clear the selection.</li>
+        </ul>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+<section class="part" id="quickstart">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">06</div><div><div class="kicker">Run it</div><h2>Quick start</h2></div></div>
+    <div class="reveal"><p class="lead">Clone the <a href="https://github.com/thippeswammy/LaneMappingTool">repository</a>, then start the backend and the frontend in two terminals.</p>
+    <div class="grid3">
+      <div>
+        <h3>1. Backend</h3>
+        <pre><button class="copy">Copy</button><code>cd web/backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python app.py</code></pre>
+        <p class="small" style="margin-top:8px">Runs on <code>http://localhost:5001</code>. Python 3.8 or newer.</p>
+      </div>
+      <div>
+        <h3>2. Frontend</h3>
+        <pre><button class="copy">Copy</button><code>cd web/frontend
+npm install
+npm run dev</code></pre>
+        <p class="small" style="margin-top:8px">Opens on <code>http://localhost:5173</code>. Node.js 16 or newer.</p>
+      </div>
+      <div>
+        <h3>3. Deploy to the vehicle</h3>
+        <pre><button class="copy">Copy</button><code><span class="c"># after "Save Data", copy output.json to AGC_ws/Network/</span>
+python json_to_pickle.py output.json output.pickle</code></pre>
+        <p class="small" style="margin-top:8px">Run with the vehicle's Python 2.7 so the pickle matches its NetworkX version.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:34px">Record and compare runs</h3>
+    <pre style="margin-top:10px"><button class="copy">Copy</button><code><span class="c"># ROS 1 recorder: /ndt_pose, /mpc/steer_angle, /mpc/velocity to CSV, /points_raw to a bag</span>
+python analysis/recording/record_ros.py original_run
+python analysis/recording/record_ros.py smoothed_run
+<span class="c"># trajectory, steering and speed comparison (as documented in analysis/README.md)</span>
+python analysis/compare_runs.py analysis/recorded_data/original_run analysis/recorded_data/smoothed_run
+<span class="c"># node position and yaw differences between two graphs</span>
+python analysis/compare_pickles.py analysis/recorded_data/original_run/output.pickle analysis/recorded_data/smoothed_run/output.pickle</code></pre>
+    <p class="small" style="margin-top:8px">In the current code, <code>compare_runs.py</code> ignores its arguments and reads the run folders set in its <code>main()</code> (at present <code>original_run_day_18</code> for both), so edit those two paths before running it.</p>
+
+    <h3 style="margin-top:34px">Repository layout</h3>
+    <div class="tbl-wrap" style="margin-top:10px">
+      <table class="simple">
+        <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>web/backend/</code></td><td>Flask API (<code>app.py</code>), B-spline smoothing (<code>utils/curve_utils.py</code>), yaw checks (<code>utils/yaw_fixer.py</code>), <code>json_to_pickle.py</code></td></tr>
+          <tr><td><code>web/frontend/</code></td><td>React + Vite app: <code>Plot.jsx</code> canvas, <code>Sidebar.jsx</code>, <code>FileLoader.jsx</code>, yaw analysis panels, Zustand store</td></tr>
+          <tr><td><code>utils/</code></td><td>Shared Python: <code>DataManager</code>, <code>DataLoader</code>, <code>curve_manager.py</code>, plotting and network views</td></tr>
+          <tr><td><code>main.py</code></td><td>Earlier Matplotlib desktop editor</td></tr>
+          <tr><td><code>lanes/</code></td><td>Recorded lane files and saved network graphs</td></tr>
+          <tr><td><code>analysis/</code></td><td>ROS recorder, run and graph comparison scripts, recorded runs and reports</td></tr>
+          <tr><td><code>tests/</code></td><td>Backend operation, smoothing, yaw and migration tests</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </div>
+  </div>
+</section>
+<section class="part" id="related">
+  <div class="wrap">
+    <div class="part-head reveal"><div class="part-num">07</div><div><div class="kicker">Related</div><h2>Related repositories &amp; pages</h2></div></div>
+    <div class="card links-list reveal"><a href="https://thippeswammy.github.io/">Portfolio: Thippeswamy K S<span>Website →</span></a><a href="https://github.com/thippeswammy/sdf_to_nav_mesh">sdf_to_nav_mesh (Gazebo SDF to navigation mesh)<span>GitHub →</span></a><a href="https://github.com/thippeswammy/my_bot">my_bot<span>GitHub →</span></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>© 2026 Thippeswamy K S</span>
+    <a href="https://thippeswammy.github.io/">Portfolio</a>
+    <a href="https://github.com/thippeswammy">GitHub</a>
+    <a href="https://github.com/thippeswammy/LaneMappingTool">Source of this project</a>
+  </div>
+</footer>
+
+<a class="to-top" href="#" aria-label="Back to top">↑</a>
+<div id="lb"><img alt=""></div>
+<script>
+(function () {
+  'use strict';
+  var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COARSE = window.matchMedia('(pointer: coarse)').matches;
+  var root = document.documentElement;
+  var css = getComputedStyle(root);
+  function rgbVar(n) { return (css.getPropertyValue(n) || '99,102,241').trim().split(',').map(Number); }
+  var COLS = [rgbVar('--accent-rgb'), rgbVar('--b-rgb'), rgbVar('--c-rgb')];
+  var SCENE = document.body.getAttribute('data-scene') || 'road';
+
+
+  /* ---------- animated backgrounds: every project page draws its own scene ---------- */
+  function rgba(c, a) { a = a < 0 ? 0 : (a > 1 ? 1 : a); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')'; }
+  function mix(c1, c2, f) { return [Math.round(c1[0] + (c2[0] - c1[0]) * f), Math.round(c1[1] + (c2[1] - c1[1]) * f), Math.round(c1[2] + (c2[2] - c1[2]) * f)]; }
+  function seeded(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var CA = COLS[0], CB = COLS[1], CC = COLS[2];
+  function line(ctx, x1, y1, x2, y2) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+  function brackets(ctx, x, y, w, h, l) { // detection-box corners
+    l = Math.min(l, w / 3, h / 3);
+    line(ctx, x, y + l, x, y); ctx.lineTo(x + l, y); line(ctx, x + w - l, y, x + w, y); ctx.lineTo(x + w, y + l);
+    line(ctx, x + w, y + h - l, x + w, y + h); ctx.lineTo(x + w - l, y + h); line(ctx, x + l, y + h, x, y + h); ctx.lineTo(x, y + h - l);
+  }
+  function delaunay(P) { // Bowyer-Watson; returns unique edges [i, j]
+    var n = P.length, big = 1e5, pts = P.slice(), tris, i;
+    pts.push([-big, -big], [big, -big], [0, big]);
+    function circ(a, b, c) {
+      var ax = pts[a][0], ay = pts[a][1], bx = pts[b][0], by = pts[b][1], cx = pts[c][0], cy = pts[c][1];
+      var d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+      var ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
+      var uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+      return { a: a, b: b, c: c, x: ux, y: uy, r: (ax - ux) * (ax - ux) + (ay - uy) * (ay - uy) };
+    }
+    tris = [circ(n, n + 1, n + 2)];
+    for (i = 0; i < n; i++) {
+      var px = pts[i][0], py = pts[i][1], bad = [], keep = [], edges = [];
+      tris.forEach(function (t) { var dx = px - t.x, dy = py - t.y; (dx * dx + dy * dy < t.r ? bad : keep).push(t); });
+      bad.forEach(function (t) { edges.push([t.a, t.b], [t.b, t.c], [t.c, t.a]); });
+      edges.forEach(function (e, k) {
+        var shared = edges.some(function (f, m) { return m !== k && ((f[0] === e[0] && f[1] === e[1]) || (f[0] === e[1] && f[1] === e[0])); });
+        if (!shared) keep.push(circ(e[0], e[1], i));
+      });
+      tris = keep;
+    }
+    var seen = {}, out = [];
+    tris.forEach(function (t) {
+      [[t.a, t.b], [t.b, t.c], [t.c, t.a]].forEach(function (e) {
+        if (e[0] >= n || e[1] >= n) return;
+        var k = Math.min(e[0], e[1]) + '_' + Math.max(e[0], e[1]);
+        if (!seen[k]) { seen[k] = 1; out.push([e[0], e[1]]); }
+      });
+    });
+    return out;
+  }
+
+  // 68-point face landmark layout (normalised mean face shape, x and y in 0..1)
+  var FACE68 = [[.079,.339],[.083,.457],[.097,.576],[.122,.692],[.169,.800],[.240,.896],[.326,.977],[.422,1.043],[.532,1.061],[.641,1.040],[.738,.972],[.824,.890],[.895,.792],[.939,.682],[.961,.562],[.971,.442],[.971,.322],
+    [.164,.249],[.218,.204],[.291,.192],[.367,.204],[.439,.233],[.586,.228],[.660,.196],[.737,.182],[.813,.193],[.871,.235],
+    [.515,.319],[.516,.396],[.517,.474],[.518,.553],[.434,.604],[.476,.621],[.521,.634],[.566,.619],[.607,.602],
+    [.252,.331],[.299,.303],[.356,.303],[.404,.339],[.353,.350],[.297,.350],[.631,.334],[.679,.296],[.736,.295],[.783,.321],[.740,.342],[.685,.344],
+    [.353,.746],[.415,.719],[.478,.707],[.523,.717],[.570,.705],[.635,.716],[.700,.739],[.639,.805],[.576,.835],[.525,.842],[.476,.838],[.414,.810],
+    [.380,.750],[.478,.745],[.523,.749],[.571,.743],[.672,.744],[.573,.777],[.524,.783],[.478,.778]];
+  var FACE_PATHS = [[0, 16, 0], [17, 21, 0], [22, 26, 0], [27, 30, 0], [31, 35, 0], [36, 41, 1], [42, 47, 1], [48, 59, 1], [60, 67, 1]];
+
+  var SCENES = {
+    /* LaneLinesDetection: a road seen from the dashcam, dashes streaming past, ego lane highlighted */
+    road: function (W, H, M) {
+      return function (ctx, t) {
+        var hy = H * .40, vx = W * .5 + Math.sin(t * .00022) * W * .05 - M.x * W * .05, bend = Math.sin(t * .00017) * .9;
+        var lw = Math.max(W * .2, 260), phase = (t * .0009) % 2, i, f, k;
+        function X(kk, ff) { return vx + (W * .5 + kk * lw - vx) * ff + bend * W * .22 * ff * (1 - ff) * (1 - ff); }
+        function Y(ff) { return hy + (H - hy) * ff; }
+        var g = ctx.createLinearGradient(0, hy - 40, 0, hy + 80);
+        g.addColorStop(0, rgba(CA, 0)); g.addColorStop(.5, rgba(CA, .07)); g.addColorStop(1, rgba(CA, 0));
+        ctx.fillStyle = g; ctx.fillRect(0, hy - 40, W, 120);
+        ctx.lineWidth = 1; ctx.strokeStyle = rgba(CA, .07); ctx.beginPath();
+        for (i = 0; i < 14; i++) { var z = ((i + phase * 7) % 14) / 14; f = .03 + z * z; if (f <= 1) line(ctx, X(-3, f), Y(f), X(3, f), Y(f)); }
+        for (k = -3; k <= 3; k++) { ctx.moveTo(X(k, .02), Y(.02)); for (f = .06; f <= 1.001; f += .06) ctx.lineTo(X(k, f), Y(f)); }
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(-.5, .03), Y(.03));
+        for (f = .06; f <= 1.001; f += .04) ctx.lineTo(X(-.5, f), Y(f));
+        for (f = 1; f >= .029; f -= .04) ctx.lineTo(X(.5, f), Y(f));
+        ctx.closePath();
+        var lg = ctx.createLinearGradient(0, hy, 0, H); lg.addColorStop(0, rgba(CB, 0)); lg.addColorStop(1, rgba(CB, .16));
+        ctx.fillStyle = lg; ctx.fill();
+        [-1.5, 1.5].forEach(function (kk) {
+          ctx.strokeStyle = rgba(CA, .45); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(kk, .03), Y(.03));
+          for (f = .05; f <= 1.001; f += .03) ctx.lineTo(X(kk, f), Y(f)); ctx.stroke();
+        });
+        [-.5, .5].forEach(function (kk) {
+          ctx.beginPath();
+          for (f = .03; f < 1; f += .012) {
+            var d = (1 / f + phase * 2) % 2.4;
+            if (d < 1.2) { line(ctx, X(kk, f), Y(f), X(kk, f + .012), Y(f + .012)); }
+          }
+          ctx.strokeStyle = rgba(CB, .6); ctx.lineWidth = 2.4; ctx.stroke();
+          ctx.fillStyle = rgba(CC, .7);
+          for (f = .1; f < 1; f += .09) { ctx.beginPath(); ctx.arc(X(kk, f), Y(f), 1 + f * 2.2, 0, 6.283); ctx.fill(); }
+        });
+      };
+    },
+
+    /* FaceRecognition: a 68-landmark face mesh that turns slowly while a scan line passes over it */
+    face: function (W, H, M) {
+      var P = FACE68.map(function (p) { return [p[0], p[1]]; }), i;
+      for (i = 0; i <= 10; i++) { var a = Math.PI * (1.08 + i * .084); P.push([.525 + Math.cos(a) * .47, .30 + Math.sin(a) * .36]); }
+      [[.18,.45],[.86,.45],[.25,.62],[.79,.62],[.32,.86],[.72,.86],[.44,.48],[.6,.48],[.52,.14],[.33,.12],[.71,.12],[.42,.92],[.63,.92],[.2,.74],[.84,.74],[.38,.43],[.66,.43],[.15,.33],[.9,.33]].forEach(function (p) { P.push(p); });
+      var E = delaunay(P);
+      var Z = P.map(function (p, j) {
+        var dx = (p[0] - .525) / .5, dy = (p[1] - .55) / .62, z = Math.sqrt(Math.max(0, 1 - dx * dx * .85 - dy * dy * .35)) * .32;
+        if (j >= 27 && j <= 35) z += [.04, .08, .12, .16, .06, .09, .11, .09, .06][j - 27];
+        if (j >= 36 && j <= 47) z -= .025;
+        return z;
+      });
+      var Q = new Array(P.length);
+      return function (ctx, t) {
+        var s = Math.min(W * .34, H * .62, 520), ox = W * (W > 900 ? .7 : .5) - s * .52, oy = H * .5 - s * .6;
+        var yaw = Math.sin(t * .00035) * .42 + M.x * .5, pitch = Math.sin(t * .00023) * .1 + M.y * .25;
+        var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), j;
+        var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+        for (j = 0; j < P.length; j++) {
+          var x = P[j][0] - .525, y = P[j][1] - .55, z = Z[j];
+          var x2 = x * cy + z * sy, z2 = -x * sy + z * cy, y2 = y * cp - z2 * sp, z3 = y * sp + z2 * cp;
+          var k = 1.8 / (1.8 - z3);
+          Q[j] = [ox + (.525 + x2 * k) * s, oy + (.55 + y2 * k) * s];
+          if (j < 68) { minx = Math.min(minx, Q[j][0]); maxx = Math.max(maxx, Q[j][0]); miny = Math.min(miny, Q[j][1]); maxy = Math.max(maxy, Q[j][1]); }
+        }
+        var scan = oy + ((t * .00012) % 1.3 - .15) * s * 1.2;
+        ctx.lineWidth = 1; ctx.strokeStyle = rgba(CA, .16); ctx.beginPath();
+        E.forEach(function (e) { line(ctx, Q[e[0]][0], Q[e[0]][1], Q[e[1]][0], Q[e[1]][1]); });
+        ctx.stroke();
+        ctx.strokeStyle = rgba(CA, .55); ctx.lineWidth = 1.4; ctx.beginPath();
+        FACE_PATHS.forEach(function (fp) {
+          ctx.moveTo(Q[fp[0]][0], Q[fp[0]][1]);
+          for (j = fp[0] + 1; j <= fp[1]; j++) ctx.lineTo(Q[j][0], Q[j][1]);
+          if (fp[2]) ctx.lineTo(Q[fp[0]][0], Q[fp[0]][1]);
+        });
+        ctx.stroke();
+        for (j = 0; j < 68; j++) {
+          var near = Math.max(0, 1 - Math.abs(Q[j][1] - scan) / 38);
+          ctx.fillStyle = near > 0 ? rgba(CB, .5 + near * .5) : rgba(CC, .55);
+          ctx.beginPath(); ctx.arc(Q[j][0], Q[j][1], 1.8 + near * 2.2, 0, 6.283); ctx.fill();
+        }
+        var sg = ctx.createLinearGradient(0, scan - 50, 0, scan + 4);
+        sg.addColorStop(0, rgba(CB, 0)); sg.addColorStop(1, rgba(CB, .14));
+        ctx.fillStyle = sg; ctx.fillRect(minx - s * .12, scan - 50, maxx - minx + s * .24, 54);
+        ctx.strokeStyle = rgba(CB, .5); ctx.beginPath(); line(ctx, minx - s * .12, scan, maxx + s * .12, scan); ctx.stroke();
+        var pad = s * .07, pulse = .35 + Math.sin(t * .003) * .12;
+        ctx.strokeStyle = rgba(CB, pulse + .2); ctx.lineWidth = 2; ctx.beginPath();
+        brackets(ctx, minx - pad, miny - pad * 2.6, maxx - minx + pad * 2, maxy - miny + pad * 3.6, s * .09); ctx.stroke();
+      };
+    },
+
+    /* EceProject: a camera view tracking moving targets and steering toward the locked one */
+    track: function (W, H, M) {
+      var rnd = seeded(7), T = [], i;
+      for (i = 0; i < 4; i++) T.push({ ax: rnd() * 6, ay: rnd() * 6, fx: .00011 + rnd() * .00012, fy: .00009 + rnd() * .00013, r: 34 + rnd() * 34 });
+      return function (ctx, t) {
+        var cx = W * .5 - M.x * 30, cy = H * .5 - M.y * 20, lock = Math.floor(t / 5200) % T.length, j;
+        ctx.lineWidth = 1; ctx.strokeStyle = rgba(CA, .06); ctx.beginPath();
+        line(ctx, W / 3, 0, W / 3, H); line(ctx, W * 2 / 3, 0, W * 2 / 3, H); line(ctx, 0, H / 3, W, H / 3); line(ctx, 0, H * 2 / 3, W, H * 2 / 3); ctx.stroke();
+        ctx.strokeStyle = rgba(CA, .2); ctx.lineWidth = 1.5; ctx.beginPath(); brackets(ctx, W * .04, H * .08, W * .92, H * .84, 46); ctx.stroke();
+        T.forEach(function (o, k) {
+          var x = W * (.5 + .38 * Math.sin(t * o.fx + o.ax)), y = H * (.5 + .3 * Math.sin(t * o.fy + o.ay));
+          o.x = x; o.y = y;
+          var g = ctx.createRadialGradient(x, y, 0, x, y, o.r);
+          g.addColorStop(0, rgba(k === lock ? CB : CC, .22)); g.addColorStop(1, rgba(CC, 0));
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, o.r, 0, 6.283); ctx.fill();
+          ctx.strokeStyle = rgba(k === lock ? CB : CA, k === lock ? .75 : .3); ctx.lineWidth = k === lock ? 2 : 1.2;
+          ctx.beginPath(); brackets(ctx, x - o.r, y - o.r, o.r * 2, o.r * 2, o.r * .45); ctx.stroke();
+        });
+        var L = T[lock], dx = L.x - cx, dy = L.y - cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        ctx.setLineDash([6, 8]); ctx.strokeStyle = rgba(CB, .35); ctx.lineWidth = 1.2; ctx.beginPath(); line(ctx, cx, cy, L.x, L.y); ctx.stroke(); ctx.setLineDash([]);
+        var ux = dx / d, uy = dy / d, px = -uy, py = ux;
+        for (j = 0; j < 3; j++) {
+          var a = ((t * .002 + j / 3) % 1), bx = cx + ux * (34 + a * 60), by = cy + uy * (34 + a * 60);
+          ctx.strokeStyle = rgba(CB, .6 * (1 - a)); ctx.lineWidth = 2; ctx.beginPath();
+          ctx.moveTo(bx - ux * 8 + px * 8, by - uy * 8 + py * 8); ctx.lineTo(bx, by); ctx.lineTo(bx - ux * 8 - px * 8, by - uy * 8 - py * 8); ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(CA, .5); ctx.lineWidth = 1.4; ctx.beginPath();
+        line(ctx, cx - 22, cy, cx - 7, cy); line(ctx, cx + 7, cy, cx + 22, cy); line(ctx, cx, cy - 22, cx, cy - 7); line(ctx, cx, cy + 7, cx, cy + 22);
+        ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, 30, 0, 6.283); ctx.stroke();
+      };
+    },
+
+    /* Arduino: a board seen from above, signals running along the traces to the chip */
+    board: function (W, H, M) {
+      var rnd = seeded(11), paths = [], g = 22, i;
+      var chip = { x: W * .5 - 70, y: H * .5 - 50, w: 140, h: 100 };
+      function snap(v) { return Math.round(v / g) * g; }
+      for (i = 0; i < 26; i++) {
+        var left = i % 2 === 0, sy = snap(H * (.12 + rnd() * .76)), sx = left ? snap(W * .06) : snap(W * .94);
+        var tx = left ? chip.x : chip.x + chip.w, ty = snap(chip.y + 10 + rnd() * (chip.h - 20));
+        var mx = snap(sx + (tx - sx) * (.3 + rnd() * .45)), mx2 = snap(mx + (tx - mx) * (.4 + rnd() * .3));
+        var pts = [[sx, sy], [mx, sy], [mx, snap((sy + ty) / 2)], [mx2, snap((sy + ty) / 2)], [mx2, ty], [tx, ty]];
+        var len = 0, seg = [0];
+        for (var k = 1; k < pts.length; k++) { len += Math.abs(pts[k][0] - pts[k - 1][0]) + Math.abs(pts[k][1] - pts[k - 1][1]); seg.push(len); }
+        paths.push({ p: pts, seg: seg, len: len || 1, sp: .05 + rnd() * .08, off: rnd(), c: rnd() < .5 ? CB : CC });
+      }
+      function at(P, d) {
+        for (var k = 1; k < P.p.length; k++) if (d <= P.seg[k]) {
+          var a = P.p[k - 1], b = P.p[k], f = (d - P.seg[k - 1]) / ((P.seg[k] - P.seg[k - 1]) || 1);
+          return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        }
+        return P.p[P.p.length - 1];
+      }
+      return function (ctx, t) {
+        ctx.save(); ctx.translate(-M.x * 18, -M.y * 12);
+        ctx.lineWidth = 2; ctx.strokeStyle = rgba(CA, .14); ctx.beginPath();
+        paths.forEach(function (P) { ctx.moveTo(P.p[0][0], P.p[0][1]); for (var k = 1; k < P.p.length; k++) ctx.lineTo(P.p[k][0], P.p[k][1]); });
+        ctx.stroke();
+        ctx.fillStyle = rgba(CA, .25);
+        paths.forEach(function (P) { for (var k = 1; k < P.p.length - 1; k++) { ctx.beginPath(); ctx.arc(P.p[k][0], P.p[k][1], 2.4, 0, 6.283); ctx.fill(); } ctx.fillRect(P.p[0][0] - 5, P.p[0][1] - 5, 10, 10); });
+        ctx.strokeStyle = rgba(CA, .4); ctx.lineWidth = 1.5; ctx.strokeRect(chip.x, chip.y, chip.w, chip.h);
+        ctx.fillStyle = rgba(CA, .05); ctx.fillRect(chip.x, chip.y, chip.w, chip.h);
+        ctx.fillStyle = rgba(CA, .3);
+        for (i = 0; i < 7; i++) { ctx.fillRect(chip.x + 12 + i * 18, chip.y - 8, 6, 8); ctx.fillRect(chip.x + 12 + i * 18, chip.y + chip.h, 6, 8); }
+        paths.forEach(function (P) {
+          var d = ((t * P.sp * .01 + P.off * P.len) % (P.len * 1.4));
+          if (d > P.len) return;
+          ctx.strokeStyle = rgba(P.c, .5); ctx.lineWidth = 2.5; ctx.beginPath();
+          var h = at(P, d), tail = at(P, Math.max(0, d - 70));
+          for (var k = 0; k <= 8; k++) { var q = at(P, Math.max(0, d - 70 + k * 70 / 8)); if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+          ctx.stroke();
+          ctx.fillStyle = rgba(P.c, .95); ctx.beginPath(); ctx.arc(h[0], h[1], 3.4, 0, 6.283); ctx.fill();
+        });
+        ctx.restore();
+      };
+    },
+
+    /* sdf_to_nav_mesh: a triangulated terrain mesh with a wave rolling across it, coloured by height */
+    mesh: function (W, H, M) {
+      var NX = W < 700 ? 18 : 28, NZ = W < 700 ? 12 : 17, V = [], i, j;
+      return function (ctx, t) {
+        var fov = Math.min(W, H) * 1.1, hz = H * .34 - M.y * 20;
+        for (j = 0; j < NZ; j++) for (i = 0; i < NX; i++) {
+          var x = (i / (NX - 1) - .5) * 4.4, z = 1.2 + j / (NZ - 1) * 4.2;
+          var hgt = .28 * Math.sin(x * 1.3 + 1.1) * Math.cos(z * 1.1) + .18 * Math.sin(x * .7 - z * 1.6 + t * .0006) + .1 * Math.sin(Math.sqrt(x * x + z * z) * 3 - t * .0012);
+          var k = fov / (z + .6);
+          V[j * NX + i] = [W * .5 + (x - M.x * .5) * k, hz + (1.2 - hgt) * k * .9, hgt];
+        }
+        ctx.lineWidth = 1;
+        for (var b = 0; b < 4; b++) {
+          ctx.strokeStyle = rgba(mix(CA, CB, b / 3), .1 + b * .05); ctx.beginPath();
+          for (j = 0; j < NZ - 1; j++) for (i = 0; i < NX - 1; i++) {
+            var a0 = V[j * NX + i], a1 = V[j * NX + i + 1], a2 = V[(j + 1) * NX + i], a3 = V[(j + 1) * NX + i + 1];
+            var hh = (a0[2] + a3[2]) / 2, band = Math.max(0, Math.min(3, Math.floor((hh + .5) * 3.3)));
+            if (band !== b) continue;
+            line(ctx, a0[0], a0[1], a1[0], a1[1]); line(ctx, a0[0], a0[1], a2[0], a2[1]); line(ctx, a0[0], a0[1], a3[0], a3[1]);
+            if (i === NX - 2) line(ctx, a1[0], a1[1], a3[0], a3[1]);
+            if (j === NZ - 2) line(ctx, a2[0], a2[1], a3[0], a3[1]);
+          }
+          ctx.stroke();
+        }
+        for (i = 0; i < V.length; i += 2) { var v = V[i]; ctx.fillStyle = rgba(v[2] > .15 ? CB : CC, .35); ctx.fillRect(v[0] - 1, v[1] - 1, 2, 2); }
+      };
+    },
+
+    /* LaneMappingTool: a top-down lane map with editable nodes and traffic flowing along the lanes */
+    lanes: function (W, H, M) {
+      var rnd = seeded(5), L = [], i, dots = [];
+      for (i = 0; i < 6; i++) {
+        var y0 = H * (.1 + i * .16 + rnd() * .05), c = [[-60, y0], [W * .3, y0 + (rnd() - .5) * H * .35], [W * .65, y0 + (rnd() - .5) * H * .35], [W + 60, y0 + (rnd() - .5) * H * .2]];
+        var pts = [];
+        for (var s = 0; s <= 80; s++) { var u = s / 80, v = 1 - u; pts.push([v * v * v * c[0][0] + 3 * v * v * u * c[1][0] + 3 * v * u * u * c[2][0] + u * u * u * c[3][0], v * v * v * c[0][1] + 3 * v * v * u * c[1][1] + 3 * v * u * u * c[2][1] + u * u * u * c[3][1]]); }
+        L.push(pts);
+        for (var d = 0; d < 3; d++) dots.push({ l: i, o: rnd(), s: .00004 + rnd() * .00005, dir: i % 2 ? -1 : 1 });
+      }
+      var specks = []; for (i = 0; i < 260; i++) specks.push([rnd() * W, rnd() * H]);
+      return function (ctx, t) {
+        ctx.save(); ctx.translate(-M.x * 20, -M.y * 14);
+        ctx.fillStyle = rgba(CC, .12); specks.forEach(function (p) { ctx.fillRect(p[0], p[1], 1.5, 1.5); });
+        var sel = Math.floor(t / 4000) % L.length, sp = (t % 4000) / 4000;
+        L.forEach(function (pts, li) {
+          ctx.strokeStyle = rgba(CA, li === sel ? .5 : .22); ctx.lineWidth = li === sel ? 2 : 1.4; ctx.beginPath();
+          pts.forEach(function (p, k) { if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.stroke();
+          ctx.fillStyle = rgba(CA, .45);
+          for (var k = 0; k < pts.length; k += 5) { ctx.beginPath(); ctx.arc(pts[k][0], pts[k][1], 2.2, 0, 6.283); ctx.fill(); }
+        });
+        var P = L[sel], a = Math.floor(sp * 50), b = Math.min(P.length - 1, a + 22);
+        ctx.strokeStyle = rgba(CB, .8); ctx.lineWidth = 3; ctx.beginPath();
+        for (i = a; i <= b; i++) { if (i === a) ctx.moveTo(P[i][0], P[i][1]); else ctx.lineTo(P[i][0], P[i][1]); } ctx.stroke();
+        ctx.fillStyle = rgba(CB, .95); ctx.strokeStyle = rgba(CB, .6); ctx.lineWidth = 1;
+        for (i = a; i <= b; i += 3) { ctx.beginPath(); ctx.arc(P[i][0], P[i][1], 3.6, 0, 6.283); ctx.fill(); }
+        dots.forEach(function (d) {
+          var u = ((d.o + t * d.s * d.dir) % 1 + 1) % 1, pts = L[d.l], f = u * (pts.length - 1), k = Math.floor(f), r = f - k;
+          var p0 = pts[k], p1 = pts[Math.min(pts.length - 1, k + 1)], x = p0[0] + (p1[0] - p0[0]) * r, y = p0[1] + (p1[1] - p0[1]) * r;
+          var g = ctx.createRadialGradient(x, y, 0, x, y, 12); g.addColorStop(0, rgba(CC, .7)); g.addColorStop(1, rgba(CC, 0));
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 12, 0, 6.283); ctx.fill();
+        });
+        ctx.restore();
+      };
+    },
+
+    /* my_bot: a robot driving through a room while its LiDAR sweep paints the walls */
+    lidar: function (W, H, M) {
+      var S = [], hits = [], ang = 0, lastT = 0;
+      function box(x, y, w, h) { S.push([x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]); }
+      box(W * .06, H * .1, W * .88, H * .8);
+      box(W * .24, H * .22, W * .09, H * .14); box(W * .62, H * .6, W * .12, H * .12); box(W * .7, H * .2, W * .05, H * .2); box(W * .3, H * .66, W * .14, H * .08);
+      S.push([W * .5, H * .1, W * .5, H * .34], [W * .5, H * .56, W * .5, H * .9]);
+      function cast(ox, oy, a) {
+        var dx = Math.cos(a), dy = Math.sin(a), best = 1e9;
+        S.forEach(function (s) {
+          var ex = s[2] - s[0], ey = s[3] - s[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) return;
+          var u = ((s[0] - ox) * ey - (s[1] - oy) * ex) / den, v = ((s[0] - ox) * dy - (s[1] - oy) * dx) / den;
+          if (u > 0 && v >= 0 && v <= 1 && u < best) best = u;
+        });
+        return best;
+      }
+      return function (ctx, t) {
+        var rx = W * (.5 + .28 * Math.sin(t * .00011)), ry = H * (.48 + .22 * Math.sin(t * .00017 + 1)), dt = Math.min(100, t - lastT || 16), i;
+        lastT = t;
+        var steps = Math.max(1, Math.round(dt / 4));
+        for (i = 0; i < steps; i++) {
+          ang += dt * .0025 / steps;
+          var d = cast(rx, ry, ang);
+          if (d < Math.max(W, H)) hits.push([rx + Math.cos(ang) * d, ry + Math.sin(ang) * d, t]);
+        }
+        while (hits.length && t - hits[0][2] > 5200) hits.shift();
+        if (hits.length > 2400) hits.splice(0, hits.length - 2400);
+        ctx.save(); ctx.translate(-M.x * 16, -M.y * 12);
+        ctx.strokeStyle = rgba(CA, .03); ctx.lineWidth = 1; ctx.beginPath(); S.forEach(function (s) { line(ctx, s[0], s[1], s[2], s[3]); }); ctx.stroke();
+        var R = Math.max(W, H) * .6;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.arc(rx, ry, R, ang - .5, ang); ctx.closePath();
+        var g = ctx.createRadialGradient(rx, ry, 0, rx, ry, R); g.addColorStop(0, rgba(CA, .16)); g.addColorStop(1, rgba(CA, 0));
+        ctx.fillStyle = g; ctx.fill();
+        hits.forEach(function (h) { var age = (t - h[2]) / 5200; ctx.fillStyle = rgba(age < .08 ? CC : CB, (1 - age) * .8); ctx.fillRect(h[0] - 1.3, h[1] - 1.3, 2.6, 2.6); });
+        ctx.strokeStyle = rgba(CA, .7); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(rx, ry, 10, 0, 6.283); ctx.stroke();
+        ctx.fillStyle = rgba(CA, .9); ctx.beginPath(); ctx.arc(rx, ry, 3, 0, 6.283); ctx.fill();
+        ctx.restore();
+      };
+    },
+
+    /* 3d_Mesh_robot: elevation contour lines of a slowly shifting terrain */
+    terrain: function (W, H, M) {
+      var cs = W < 700 ? 26 : 22, nx = Math.ceil(W / cs) + 2, ny = Math.ceil(H / cs) + 2, F = new Float32Array(nx * ny), LV = 11;
+      return function (ctx, t) {
+        var i, j, l, tt = t * .00007;
+        for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+          var x = i * cs / W * 6 + M.x * .6, y = j * cs / H * 4 + M.y * .4;
+          F[j * nx + i] = Math.sin(x * 1.1 + tt * 3) * Math.cos(y * 1.3 - tt * 2) + .6 * Math.sin(x * 2.3 - y * 1.7 + tt * 5) + .35 * Math.cos(x * 3.9 + y * 3.1 - tt * 4);
+        }
+        ctx.lineWidth = 1;
+        for (l = 0; l < LV; l++) {
+          var iso = -1.6 + l * 3.2 / (LV - 1), major = l % 5 === 0;
+          ctx.strokeStyle = rgba(mix(CA, CB, l / (LV - 1)), major ? .42 : .2); ctx.lineWidth = major ? 1.6 : 1; ctx.beginPath();
+          for (j = 0; j < ny - 1; j++) for (i = 0; i < nx - 1; i++) {
+            var a = F[j * nx + i], b = F[j * nx + i + 1], c = F[(j + 1) * nx + i + 1], d = F[(j + 1) * nx + i];
+            var idx = (a > iso ? 8 : 0) | (b > iso ? 4 : 0) | (c > iso ? 2 : 0) | (d > iso ? 1 : 0);
+            if (idx === 0 || idx === 15) continue;
+            var x0 = i * cs, y0 = j * cs;
+            var top = [x0 + cs * (iso - a) / (b - a), y0], right = [x0 + cs, y0 + cs * (iso - b) / (c - b)], bot = [x0 + cs * (iso - d) / (c - d), y0 + cs], left = [x0, y0 + cs * (iso - a) / (d - a)];
+            var segs = { 1: [left, bot], 2: [bot, right], 3: [left, right], 4: [top, right], 5: [left, top, bot, right], 6: [top, bot], 7: [left, top], 8: [left, top], 9: [top, bot], 10: [left, bot, top, right], 11: [top, right], 12: [left, right], 13: [bot, right], 14: [left, bot] }[idx];
+            for (var s = 0; s < segs.length; s += 2) line(ctx, segs[s][0], segs[s][1], segs[s + 1][0], segs[s + 1][1]);
+          }
+          ctx.stroke();
+        }
+      };
+    },
+
+    /* semantic-robot-perception: point clusters in a room, each boxed and labelled in turn */
+    clusters: function (W, H, M) {
+      var rnd = seeded(3), O = [], i;
+      [[-2.2, 3.2, .5, .9, .5], [-.6, 4.6, .9, .5, .6], [1.2, 3.4, .6, 1.3, .6], [2.6, 5.2, 1, .7, .7], [.2, 2.4, .4, .4, .4], [-2.8, 5.6, .8, 1.1, .5]].forEach(function (b, k) {
+        var pts = []; for (var j = 0; j < 46; j++) pts.push([b[0] + (rnd() - .5) * b[2], -rnd() * b[3], b[1] + (rnd() - .5) * b[4]]);
+        O.push({ c: b, p: pts, col: [CA, CB, CC][k % 3] });
+      });
+      return function (ctx, t) {
+        var camx = Math.sin(t * .00009) * .9 + M.x * .8, fov = Math.min(W, H) * .95, hz = H * .42 - M.y * 18, active = Math.floor(t / 2600) % O.length;
+        function pr(x, y, z) { var k = fov / (z + .4); return [W * .5 + (x - camx) * k, hz + (1.3 + y) * k * .7]; }
+        ctx.lineWidth = 1; ctx.strokeStyle = rgba(CA, .07); ctx.beginPath();
+        for (i = -6; i <= 6; i++) { var a = pr(i, 0, 1.2), b = pr(i, 0, 8); line(ctx, a[0], a[1], b[0], b[1]); }
+        for (i = 0; i <= 10; i++) { var z = 1.2 + i * .68, c = pr(-6, 0, z), d = pr(6, 0, z); line(ctx, c[0], c[1], d[0], d[1]); }
+        ctx.stroke();
+        O.forEach(function (o, k) {
+          var on = k === active, q;
+          ctx.fillStyle = rgba(o.col, on ? .85 : .45);
+          o.p.forEach(function (p) { q = pr(p[0], p[1], p[2]); ctx.fillRect(q[0] - 1.2, q[1] - 1.2, 2.4, 2.4); });
+          var b = o.c, x0 = b[0] - b[2] / 2, x1 = b[0] + b[2] / 2, z0 = b[1] - b[4] / 2, z1 = b[1] + b[4] / 2, y1 = -b[3];
+          var C = [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(function (v) { return pr(v[0], v[1], v[2]); });
+          ctx.strokeStyle = rgba(o.col, on ? .9 : .25); ctx.lineWidth = on ? 1.8 : 1; ctx.beginPath();
+          [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(function (e) { line(ctx, C[e[0]][0], C[e[0]][1], C[e[1]][0], C[e[1]][1]); });
+          ctx.stroke();
+          var top = pr(b[0], y1 - .45, b[1]), base = pr(b[0], y1, b[1]);
+          ctx.strokeStyle = rgba(o.col, on ? .8 : .3); ctx.beginPath(); line(ctx, base[0], base[1], top[0], top[1]); ctx.stroke();
+          ctx.fillStyle = rgba(o.col, on ? .9 : .35); ctx.beginPath(); ctx.arc(top[0], top[1], on ? 5 : 3, 0, 6.283); ctx.fill();
+          if (on) { ctx.strokeStyle = rgba(o.col, .5 * (1 - (t % 2600) / 2600)); ctx.beginPath(); ctx.arc(top[0], top[1], 5 + (t % 2600) / 2600 * 26, 0, 6.283); ctx.stroke(); }
+        });
+      };
+    },
+
+    /* my_bot_2d: an occupancy grid filling in as the robot explores, then starting over */
+    grid: function (W, H, M) {
+      var cs = W < 700 ? 16 : 20, nx = Math.ceil(W / cs), ny = Math.ceil(H / cs), occ, known, born, start = -1, rnd = seeded(9);
+      function build() {
+        occ = new Uint8Array(nx * ny); known = new Uint8Array(nx * ny); born = new Float32Array(nx * ny);
+        function rect(x, y, w, h) { for (var j = y; j < y + h; j++) for (var i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < nx && j < ny) occ[j * nx + i] = 1; }
+        rect(1, 1, nx - 2, 1); rect(1, ny - 2, nx - 2, 1); rect(1, 1, 1, ny - 2); rect(nx - 2, 1, 1, ny - 2);
+        rect(Math.floor(nx * .5), 1, 1, Math.floor(ny * .35)); rect(Math.floor(nx * .5), Math.floor(ny * .62), 1, ny);
+        for (var k = 0; k < 9; k++) rect(Math.floor(2 + rnd() * (nx - 6)), Math.floor(2 + rnd() * (ny - 6)), 1 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 3));
+      }
+      build();
+      return function (ctx, t) {
+        if (start < 0) start = t;
+        var el = t - start, cyc = 26000;
+        if (el > cyc) { known.fill(0); start = t; el = 0; }
+        var fade = el > cyc - 2500 ? (cyc - el) / 2500 : 1;
+        var u = el / cyc, rx = (nx * (.5 + .36 * Math.sin(u * 6.283 * 1.0 + .3))) * cs, ry = (ny * (.5 + .3 * Math.sin(u * 6.283 * 2 + 1))) * cs, i, j, k;
+        var ci0 = Math.floor(rx / cs), cj0 = Math.floor(ry / cs);
+        if (ci0 >= 0 && cj0 >= 0 && ci0 < nx && cj0 < ny && occ[cj0 * nx + ci0]) { rx += cs; }
+        for (k = 0; k < 40; k++) {
+          var a = k / 40 * 6.283 + t * .001, dx = Math.cos(a), dy = Math.sin(a);
+          for (var r = 0; r < 14 * cs; r += cs * .5) {
+            var ci = Math.floor((rx + dx * r) / cs), cj = Math.floor((ry + dy * r) / cs);
+            if (ci < 0 || cj < 0 || ci >= nx || cj >= ny) break;
+            var id = cj * nx + ci;
+            if (!known[id]) { known[id] = 1; born[id] = t; }
+            if (occ[id]) break;
+          }
+        }
+        ctx.save(); ctx.translate(-M.x * 14, -M.y * 10);
+        ctx.strokeStyle = rgba(CA, .035); ctx.lineWidth = 1; ctx.beginPath();
+        for (i = 0; i <= nx; i++) line(ctx, i * cs, 0, i * cs, ny * cs);
+        for (j = 0; j <= ny; j++) line(ctx, 0, j * cs, nx * cs, j * cs);
+        ctx.stroke();
+        for (var pass = 0; pass < 2; pass++) {
+          ctx.fillStyle = pass ? rgba(CB, .45 * fade) : rgba(CA, .07 * fade);
+          for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+            var id2 = j * nx + i; if (!known[id2] || occ[id2] !== pass) continue;
+            ctx.fillRect(i * cs + 1, j * cs + 1, cs - 2, cs - 2);
+          }
+        }
+        ctx.fillStyle = rgba(CC, .12 * fade);
+        for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { var id3 = j * nx + i; if (known[id3] && t - born[id3] < 500) ctx.fillRect(i * cs, j * cs, cs, cs); }
+        var g = ctx.createRadialGradient(rx, ry, 0, rx, ry, cs * 3); g.addColorStop(0, rgba(CC, .5)); g.addColorStop(1, rgba(CC, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, ry, cs * 3, 0, 6.283); ctx.fill();
+        ctx.fillStyle = rgba(CC, .95); ctx.beginPath(); ctx.arc(rx, ry, 4, 0, 6.283); ctx.fill();
+        ctx.restore();
+      };
+    }
+  };
+
+  function startCloud() {
+    var cv = document.getElementById('cloud');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d', { alpha: true });
+    var W, H, DPR, draw, M = { x: 0, y: 0, tx: 0, ty: 0 }, visible = true;
+    function size() {
+      DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      draw = (SCENES[SCENE] || SCENES.road)(W, H, M);
+    }
+    size();
+    var rt;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (COARSE && Math.abs(window.innerWidth - W) < 2) return; size(); if (REDUCED) frame(4000); }, 150); });
+    window.addEventListener('mousemove', function (e) { M.tx = e.clientX / W - .5; M.ty = e.clientY / H - .5; }, { passive: true });
+    document.addEventListener('visibilitychange', function () { visible = !document.hidden; if (visible && !REDUCED) requestAnimationFrame(loop); });
+    function frame(t) {
+      M.x += (M.tx - M.x) * .05; M.y += (M.ty - M.y) * .05;
+      ctx.clearRect(0, 0, W, H);
+      draw(ctx, t);
+    }
+    var LOW = COARSE || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4), last = 0;
+    function loop(t) {
+      if (!visible) return;
+      t = t || performance.now();
+      if (t - last > (LOW ? 48 : 16)) { frame(t); last = t; }
+      requestAnimationFrame(loop);
+    }
+    if (REDUCED) frame(4000); else requestAnimationFrame(loop);
+  }
+  var header = document.querySelector('header.top'), bar = document.querySelector('.progress span'), toTop = document.querySelector('.to-top');
+  var lastY = 0;
+  function onScroll() {
+    var y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+    if (bar) bar.style.width = (max > 0 ? (y / max) * 100 : 0) + '%';
+    if (header) {
+      header.classList.toggle('scrolled', y > 30);
+      header.classList.toggle('hidden', y > 300 && y > lastY + 4);
+      if (y < lastY - 4) header.classList.remove('hidden');
+    }
+    if (toTop) toTop.classList.toggle('on', y > 700);
+    lastY = y;
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  var links = [].slice.call(document.querySelectorAll('nav.links a[href^="#"]'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        links.forEach(function (l) { l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id); });
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll('section.part[id]').forEach(function (s) { io.observe(s); });
+
+    var rv = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rv.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('.reveal').forEach(function (el) { rv.observe(el); });
+    root.classList.add('rv');
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---------- card mouse glow ---------- */
+  if (!COARSE) document.addEventListener('pointermove', function (e) {
+    var c = e.target.closest && e.target.closest('.card');
+    if (!c) return;
+    var r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }, { passive: true });
+
+  /* ---------- tabs, copy buttons, lightbox ---------- */
+  document.querySelectorAll('.tabs').forEach(function (group) {
+    group.addEventListener('click', function (e) {
+      var btn = e.target.closest('.tab'); if (!btn) return;
+      group.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('on', t === btn);
+        var p = document.getElementById(t.dataset.pane); if (p) p.classList.toggle('on', t === btn);
+      });
+    });
+  });
+  document.querySelectorAll('pre .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.parentElement.querySelector('code');
+      navigator.clipboard.writeText(code ? code.innerText : '').then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); });
+    });
+  });
+  var lb = document.getElementById('lb'), lbImg = lb && lb.querySelector('img');
+  if (lb) {
+    document.querySelectorAll('figure img, .photo img, .hero-art img').forEach(function (img) {
+      img.addEventListener('click', function () { lbImg.src = img.currentSrc || img.src; lb.classList.add('on'); });
+    });
+    lb.addEventListener('click', function () { lb.classList.remove('on'); lbImg.src = ''; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.click(); });
+  }
+
+  try { startCloud(); } catch (err) { /* background is decoration only */ }
+})();
+</script>
+</body>
+</html>
