@@ -10,7 +10,7 @@
   <meta property="og:title" content="Lane Mapping &amp; Visualization Tool | Thippeswamy K S">
   <meta property="og:description" content="A React and Flask editor that turns recorded vehicle paths into a smoothed, yaw-consistent lane graph for an autonomous vehicle, with B-spline smoothing, undo/redo, yaw checks, NetworkX export and ROS run analysis.">
   <meta property="og:url" content="https://thippeswammy.github.io/LaneMappingTool/">
-  <meta property="og:image" content="https://thippeswammy.github.io/LaneMappingTool/assets/lane_mapping_tool_web_poster.webp">
+  <meta property="og:image" content="https://thippeswammy.github.io/LaneMappingTool/assets/portfolio/lane_mapping_tool_v3.poster.webp">
   <link rel="canonical" href="https://thippeswammy.github.io/LaneMappingTool/">
   <link rel="icon" href="https://avatars.githubusercontent.com/u/73697198?v=4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -266,7 +266,7 @@
       <div class="btns"><a class="btn primary" href="https://github.com/thippeswammy/LaneMappingTool"><svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Code on GitHub</a><a class="btn" href="https://github.com/thippeswammy/LaneMappingTool/blob/master/RELEASE_NOTES_v2.0.0.md">Release notes v2.0.0</a><a class="btn" href="https://github.com/thippeswammy/LaneMappingTool/blob/master/analysis/README.md">Analysis module</a></div>
       <div class="tags"><span class="tag">Python</span><span class="tag">Flask</span><span class="tag">React</span><span class="tag">Vite</span><span class="tag">Chart.js</span><span class="tag">Zustand</span><span class="tag">SciPy B-splines</span><span class="tag">NetworkX</span><span class="tag">ROS</span></div>
     </div>
-    <div class="hero-right reveal"><figure class="hero-art"><img src="assets/lane_mapping_tool_web_poster.webp" alt="LaneMappingTool preview" loading="eager"><div class="cap">LaneMappingTool</div></figure></div>
+    <div class="hero-right reveal"><figure class="hero-art"><img src="assets/portfolio/lane_mapping_tool_v3.poster.webp" alt="LaneMappingTool preview" loading="eager"><div class="cap">LaneMappingTool</div></figure></div>
   </div>
   <div class="hero-meta reveal"><div class="metrics"><div class="metric"><b>0.5 m</b><span>point spacing after the context-aware smoothing in curve_manager.py</span></div><div class="metric"><b>0.2270</b><span>max lane curvature after that smoothing, down from 0.4079</span></div><div class="metric"><b>-75.4 %</b><span>max steering rate on the vehicle, original vs smoothed drive</span></div><div class="metric"><b>21</b><span>REST routes in the Flask backend</span></div></div></div>
 </div>
@@ -317,9 +317,9 @@
   <div class="wrap">
     <div class="part-head reveal"><div class="part-num">03</div><div><div class="kicker">Demo</div><h2>The editor in use</h2></div></div>
     <div class="reveal"><p class="lead">Screen recordings of the web editor and of an earlier version of the desktop editor. Click the image to enlarge it.</p>
-    <div class="fig-wrap"><figure class="shot"><video src="assets/lane_mapping_tool_web.mp4" poster="assets/lane_mapping_tool_web_poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>Web version: selecting a path, smoothing it, connecting nodes, and the full lane map shown over a map image rendered from a <code>.pcd</code> point cloud.</figcaption></div>
+    <div class="fig-wrap"><figure class="shot"><video src="assets/portfolio/lane_mapping_tool_v3.mp4" poster="assets/portfolio/lane_mapping_tool_v3.poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>Web version: selecting a path, smoothing it, connecting nodes, and the full lane map shown over a map image rendered from a <code>.pcd</code> point cloud.</figcaption></div>
     <div class="grid2" style="margin-top:18px">
-      <div class="fig-wrap"><figure class="shot"><video src="assets/lane_editor_desktop.mp4" poster="assets/lane_editor_desktop_poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>An earlier version of the Matplotlib desktop editor (<code>main.py</code>): merging lanes and removing points above or below a selected index. In the current code these buttons are replaced by Connect Nodes and Remove Between.</figcaption></div>
+      <div class="fig-wrap"><figure class="shot"><video src="assets/portfolio/lane_visualization_editor.mp4" poster="assets/portfolio/lane_visualization_editor.poster.webp" controls muted playsinline preload="metadata"></video></figure><figcaption>An earlier version of the Matplotlib desktop editor (<code>main.py</code>): merging lanes and removing points above or below a selected index. In the current code these buttons are replaced by Connect Nodes and Remove Between.</figcaption></div>
       <div class="fig-wrap"><figure class="shot"><img src="assets/desktop_editor.webp" alt="Matplotlib lane editor with one recorded lane" loading="lazy"></figure><figcaption>The desktop editor with one recorded lane, its tool buttons and smoothing sliders.</figcaption></div>
     </div>
     </div>
@@ -369,10 +369,10 @@
       <button class="tab" data-pane="p-geom">Lane geometry</button>
     </div>
     <div class="pane on" id="p-runs">
-      <div class="fig-wrap"><figure class="plot"><img src="assets/run_comparison.png" alt="Original and smoothed run comparison" loading="lazy"></figure><figcaption>Path, steering angle, steering rate and speed against distance for the original and smoothed drives.</figcaption></div>
+      <div class="fig-wrap"><figure class="plot"><img src="assets/portfolio/run_comparison.webp" alt="Original and smoothed run comparison" loading="lazy"></figure><figcaption>Path, steering angle, steering rate and speed against distance for the original and smoothed drives.</figcaption></div>
     </div>
     <div class="pane" id="p-hot">
-      <div class="fig-wrap"><figure class="plot"><img src="assets/hotspot_analysis.png" alt="Steering oscillation hotspot analysis" loading="lazy"></figure><figcaption>Where the steering oscillates most (red segment at the start of the run), a zoom on the first metres, and the density of steering reversals along the smoothed drive.</figcaption></div>
+      <div class="fig-wrap"><figure class="plot"><img src="assets/portfolio/hotspot_analysis.webp" alt="Steering oscillation hotspot analysis" loading="lazy"></figure><figcaption>Where the steering oscillates most (red segment at the start of the run), a zoom on the first metres, and the density of steering reversals along the smoothed drive.</figcaption></div>
     </div>
     <div class="pane" id="p-geom">
       <div class="grid3">
